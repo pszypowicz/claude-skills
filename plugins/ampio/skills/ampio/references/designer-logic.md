@@ -44,19 +44,21 @@ the integration secrets verbatim.
 ampio-mqtt logic analyze --out-dir <dir>
 ```
 
-The run connects like any other client, and the M-SERV answers its discovery
-request by raising bus event 254. After the run, check `events["254"]` in the
-graph. If a condition hears that event, tell the user that every analysis run
-fires it.
+`logic analyze` and `logic snapshot` ask the M-SERV for a discovery refresh,
+and the M-SERV answers by raising bus event 254. A passive listener such as
+`probe` without `--request` does not cause it. The graph has an
+`events["254"]` entry only when a condition fires or hears that event.
 
-To decode a snapshot again without the broker, for example after a library
-update, run these two commands. They read only files, and the tool reads the
-snapshot for you.
+- Before the first run on an installation, tell the user that the run makes
+  the M-SERV raise event 254.
+- Before a rerun, check `events["254"].heard_by` in the previous graph. If it
+  names a condition, tell the user before the run that the run fires that
+  condition.
+- After the run, check `events["254"].heard_by` in the new graph. If a
+  condition hears the event, tell the user that every run fires that
+  condition.
 
-```sh
-ampio-mqtt logic decode --snapshot <dir>/snapshot.json --out <new-dir>/graph.json
-ampio-mqtt logic check --graph <new-dir>/graph.json --out <new-dir>/findings.json
-```
+### Exit codes of `logic analyze`
 
 | Exit | Meaning                                                                                                                       | What to do                                                                                                                                                                                                |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -64,7 +66,7 @@ ampio-mqtt logic check --graph <new-dir>/graph.json --out <new-dir>/findings.jso
 | 1    | The broker or the M-SERV refused, dropped or did not answer, the bundle download failed, or another error stopped the command | Check the host, and that the password is the admin's.                                                                                                                                                     |
 | 2    | A flag or setting is wrong or missing, or the output directory cannot be written                                              | Add a missing setting, such as the host or the password, to the env file. Fix a wrong flag against the [command-line reference](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/command-line.md). |
 | 3    | This release cannot read the Designer bundle                                                                                  | Tell the user the library needs a newer release, and stop. Do not decode by hand.                                                                                                                         |
-| 4    | A cache entry or input file cannot be used                                                                                    | Run `logic catalogue --refresh --out <dir>/catalogue.json`, then `analyze` again.                                                                                                                         |
+| 4    | A cache entry cannot be used                                                                                                  | Run `logic catalogue --refresh --out <dir>/catalogue.json`, then `analyze` again.                                                                                                                         |
 | 130  | Interrupted                                                                                                                   | Run it again. The directory keeps its old files.                                                                                                                                                          |
 
 After a run that exits with 0, follow these rules.
@@ -81,6 +83,24 @@ After a run that exits with 0, follow these rules.
   not mean the condition has no record. Names and descriptions are not
   masked. Run with `--reveal` only when the user asks to see a masked value,
   and do not keep that output.
+
+### Decoding a snapshot again
+
+To decode a snapshot again without the broker, for example after a library
+update, write the new files to a new directory outside any repository.
+`logic decode --out` does not create that directory, so make it first with
+`mkdir -p`. The two `logic` commands read only files, and the tool reads the
+snapshot for you.
+
+```sh
+mkdir -p <new-dir>
+ampio-mqtt logic decode --snapshot <dir>/snapshot.json --out <new-dir>/graph.json
+ampio-mqtt logic check --graph <new-dir>/graph.json --out <new-dir>/findings.json
+```
+
+For `logic decode`, exit 2 means the output path cannot be written, and exit 4
+means the snapshot or the catalog cannot be used, in which case run
+`logic analyze` again when the broker is reachable.
 
 ## Reading the graph
 
@@ -195,10 +215,11 @@ The library leaves these to you. Work through each one against `graph.json`.
    what is wrong, name the subjects (object or module name, with the ref in
    brackets), and say why it matters.
 3. **Fixes.** For each finding you propose to fix, give the steps in
-   Designer, the risk of applying them, and how to confirm the result. The
-   confirmation is a fresh `logic analyze` into a new `--out-dir`, so the
-   old files stay for the comparison. Add a live test only when a site skill
-   allows that target.
+   Designer, or in the Ampio UNI app for a scene, the risk of applying them,
+   and how to confirm the result. The confirmation is a fresh `logic analyze`
+   into a new `--out-dir`, so the old files stay for the comparison. Add a
+   live test only when a site skill allows that target, or the user approves
+   it.
 
 Keep these limits in mind when you write the fixes.
 
@@ -208,16 +229,17 @@ Keep these limits in mind when you write the fixes.
   description changes only Designer's data table on the M-SERV, and no
   module changes.
 - **Scenes.** Give scene fixes as steps in the Ampio UNI app, because
-  Designer cannot edit a scene. "Designer navigation" below has the app
-  path. The app can block a user from editing a scene that another user
-  owns.
+  Designer cannot edit a scene. "Where to make each fix" below has the app
+  path. The app can limit what a user other than the scene's owner may
+  change.
 - **Integrations.** Designer does not show every integration in one place.
-  "Designer navigation" below says where each integration finding leads.
+  "Where to make each fix" below says where each integration finding leads.
 
-The review never writes to a module. The user makes each change in Designer
-and sends it to the modules from there.
+The review never writes to a module. The user makes each change in Designer,
+or in the Ampio UNI app for a scene. Only a condition change goes to the
+modules, and the user sends it from Designer.
 
-## Designer navigation
+## Where to make each fix
 
 Designer's top bar holds **Devices**, **Locations**, **Logic**,
 **Application** and **Settings**. These paths lead to each part of the logic.
@@ -266,12 +288,19 @@ Designer's top bar holds **Devices**, **Locations**, **Logic**,
   integration finds its scene by **Scene name**, **Scene name contains** or
   **Scene ID**.
 - **Editing a scene.** In the Ampio UNI app, **Account** > **Scenes** lists
-  the scenes. A scene's menu has **Edit scene**, **Edit name and place**,
-  **Copy scene**, **Remove from scenes** and **Enable** or **Disable**.
-  Inside a scene, **Devices** holds the object actions, each with its own
-  delay, and **Schedule** holds the times it runs. For
-  `scene-unknown-object`, remove the missing object under **Devices**, or
-  add the object that replaced it.
+  the scenes. A scene's menu has **Remove from scenes**, **Edit name and
+  place**, **Edit ID**, **Copy scene**, and **Enable** or **Disable**. The
+  dialog that edits a scene's name and place is titled **Edit scene**.
+  **Edit ID** matters to a scene integration that selects its scene by
+  **Scene ID**, so check those integrations before changing an ID. Inside a
+  scene, **Devices** holds the object actions, each with its own delay, and
+  **Schedule** holds the times it runs.
+- **`scene-unknown-object`.** The finding also fires for an object that
+  exists but that the library does not admit, such as a hidden object, an
+  object with an empty or unreadable leaf, or a row the M-SERV creates
+  itself. First confirm in Designer that the object id really no longer
+  exists. Only then remove the object from the scene's **Devices**, or add
+  the object that replaced it.
 
 These paths come from the interface text of Designer and of the app.
 

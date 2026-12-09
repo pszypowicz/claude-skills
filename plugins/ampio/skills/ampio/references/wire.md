@@ -40,31 +40,31 @@ spec lists fewer verbs than the M-SERV accepts.
 
 ## Time arguments
 
-Send a time argument only for a verb the four-segment row names. On a CCT
-(`ledww`) light, a four-segment `setWWPower/<power>/<n>` is accepted and
-echoed, it applies the power, and it overwrites the color-temperature byte
-with a value that follows neither `<n>` nor the prior reading (143 or 144
-across four trials). A four-segment `setValue/<v>/<n>` is also accepted on
-that type, although the three-segment `setValue/<v>` is dropped, and it
-writes the power while zeroing the color temperature. No time argument ever
-produced a revert on that type. The route table explains why a four-segment
-call behaves unlike its verb, so treat the byte values as observed rather
-than as a decoded rule.
+Send a time argument only for a verb the four-segment row names. The rest of
+this section was observed on one CCT (`ledww`) light on one installation. A
+four-segment `setWWPower/<power>/<n>` was accepted and echoed, it applied the
+power, and it overwrote the color-temperature byte with a value that followed
+neither `<n>` nor the prior reading (143 or 144 across four trials). A
+four-segment `setValue/<v>/<n>` was also accepted on that light, although the
+three-segment `setValue/<v>` was dropped, and it wrote the power while zeroing
+the color temperature. No time argument produced a revert on that light. The
+route table explains why a four-segment call behaves unlike its verb. The byte
+values are observations that no decoded rule explains.
 
 ## Quirks
 
 - The M-SERV publishes at QoS 1, the Designer app at QoS 0. Subscribe at
   QoS 2 to see the publisher's original QoS, because the broker delivers at the
   lower of the two QoS levels and never raises it.
-- The broker (mosquitto 2.0.11) replays retained values into a QoS 1
-  subscription through a queue of 1000 messages per client and drops the
-  surplus. The admin raw tree alone exceeds that. Use
+- The broker replays retained values into a QoS 1 subscription through a
+  queue of 1000 messages per client and drops the surplus. A large
+  installation's admin raw tree can exceed that. Use
   `ampio-mqtt probe --qos 0` for a complete retained sweep, and read the `R`
   column to tell a replay from a live push. The `ampio/from/+/b/4F`
   diagnostics frames are retained, and
   `ampio/fromDB/<user>/ob/+/state` is not on either tier.
 - `data/params_devices` is served unfiltered to non-admin accounts (the
-  full id catalogue).
+  full id catalog).
 - `rgbw` objects ignore `turnOn`, `turnOff`, and `switch`. `setColors` is
   the only switching verb. Restore the value read before the test, and note
   that `setColors 0/0/0/0` turns the light off.
@@ -119,5 +119,6 @@ hardware.
   `ir` sends raw `8206<channel>`, and `afu8` sends raw
   `7AF9<value><channel>`. Neither frame carries a time field.
 
-Read it as a client of `ampio/to/<mac>`, not as the `/api` mapper. The
-vendor's node bypasses `/api` and writes the CAN tree directly.
+The vendor's node is a client of `ampio/to/<mac>`. It writes the CAN tree
+directly and bypasses `/api`, so it does not show how the M-SERV maps an
+`/api` verb.

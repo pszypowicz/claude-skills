@@ -7,9 +7,10 @@ description: Use when working with an Ampio smart home installation (M-SERV serv
 
 An Ampio installation is a set of CAN bus modules with an M-SERV server on
 the same bus. The M-SERV runs an MQTT broker, serves the Ampio Designer web
-app at its own root, and keeps the object catalogue, the scenes and the
-integrations. Reads are always safe. A command moves a physical device in a
-lived-in home.
+app at its own root, and keeps the object catalog, the scenes and the
+integrations. A read sends no command. A command moves a physical device in a
+lived-in home. `logic analyze` and `logic snapshot` send no command either,
+but they make the M-SERV raise bus event 254, and a condition can hear it.
 
 ## Site skill first
 
@@ -85,11 +86,11 @@ abbreviations.
 
 Admin reads:
 
-| Read | Probe flags |
-| --- | --- |
+| Read                                                                                  | Probe flags                                                                                                            |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | A config table (`devices`, `scenes`, `flag_conditions`, `data`, `groups`, and others) | `--topic 'ampio/fromDB/admin/config/#' --request ampio/control/admin/config --request-payload <table> --max-payload 0` |
-| Every module's stored record in one reply | `--topic device_api/from/list --request device_api/to/list --request-payload 0 --duration 25 --max 1 --max-payload 0` |
-| Every raw CAN channel, retained | `--topic 'ampio/from/#' --qos 0 --duration 10` |
+| Every module's stored record in one reply                                             | `--topic device_api/from/list --request device_api/to/list --request-payload 0 --duration 25 --max 1 --max-payload 0`  |
+| Every raw CAN channel, retained                                                       | `--topic 'ampio/from/#' --qos 0 --duration 10`                                                                         |
 
 Use `--qos 0` for a retained sweep. The broker replays at most 1000
 retained messages into a QoS 1 subscription and drops the rest. To find an
@@ -116,7 +117,7 @@ Rules for every command:
    CAN bus, so it has no physical effect. If none exists, ask the user to
    create one in Designer. Keep real devices for the final check.
 2. Read the current value first and restore it afterwards.
-3. Never guess an object id. Resolve names from the catalogue
+3. Never guess an object id. Resolve names from the catalog
    (`data/devices`) or the states snapshot.
 4. Send one command at a time, so each state echo maps to its command, and
    read the object's state just before each one. The probe is not the only
@@ -135,8 +136,9 @@ Stop and re-check when you catch yourself thinking one of these:
 
 To explain or review what the installation does on its own, follow
 [references/designer-logic.md](references/designer-logic.md). That covers
-module conditions, integrations and scenes. The review is read-only, and
-every fix comes out as steps the user takes in Designer.
+module conditions, integrations and scenes. The review sends no command and
+writes to no module. Every fix comes out as steps the user takes in Designer,
+or in the Ampio UNI app for a scene.
 
 ## Privacy
 
