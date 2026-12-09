@@ -486,7 +486,7 @@ class Login(Fixture):
         self.assertEqual(self.logins(), [])
 
     def test_over_ssh_runs_a_scoped_device_code_login_and_prints_the_code(self):
-        self.tokens(False, False, True)
+        self.tokens(False, False, False, True)
         self.az_login()
         result = self.login(SSH_CONNECTION=SSH_CONNECTION)
         self.assertOk(result)
@@ -499,14 +499,14 @@ class Login(Fixture):
         self.assertFalse(os.path.exists(self.lock))
 
     def test_local_session_uses_the_browser_login(self):
-        self.tokens(False, False, True)
+        self.tokens(False, False, False, True)
         self.az_login(stderr="A web browser has been opened at https://login.example.invalid.\n")
         result = self.login()
         self.assertOk(result)
         self.assertNotIn("--use-device-code", self.logins()[0])
 
     def test_device_code_flag_applies_outside_ssh(self):
-        self.tokens(False, False, True)
+        self.tokens(False, False, False, True)
         self.az_login()
         self.assertOk(self.login("--device-code"))
         self.assertIn("--use-device-code", self.logins()[0])
@@ -521,9 +521,19 @@ class Login(Fixture):
         self.assertEqual(self.logins(), [])
         self.assertTrue(os.path.isdir(self.lock))
 
+    def test_sign_in_that_finished_before_the_lock_was_taken_starts_no_login(self):
+        # Regression test for #38: the token is there by the time the free lock is taken.
+        self.tokens(False, False, True)
+        self.az_login(sleep=30)
+        result = self.login(SSH_CONNECTION=SSH_CONNECTION)
+        self.assertOk(result)
+        self.assertIn("signed in to tenant " + ORG_TENANT, result.stdout)
+        self.assertEqual(self.logins(), [])
+        self.assertFalse(os.path.exists(self.lock))
+
     def test_stale_lock_is_taken_over(self):
         self.hold_lock(self.dead_pid(), "an old sign-in message\n")
-        self.tokens(False, False, False, True)
+        self.tokens(False, False, False, False, True)
         self.az_login()
         result = self.login(SSH_CONNECTION=SSH_CONNECTION)
         self.assertOk(result)
@@ -541,7 +551,7 @@ class Login(Fixture):
         self.assertFalse(os.path.exists(self.lock))
 
     def test_another_login_unblocks_a_pending_owner(self):
-        self.tokens(False, False, False, True)
+        self.tokens(False, False, False, False, True)
         self.az_login(sleep=30)
         start = time.time()
         result = self.login(SSH_CONNECTION=SSH_CONNECTION)
@@ -577,7 +587,7 @@ class Login(Fixture):
         self.assertFalse(os.path.exists(self.lock))
 
     def test_restores_the_default_subscription_the_login_moved(self):
-        self.tokens(False, False, True)
+        self.tokens(False, False, False, True)
         self.az_login()
         self.route_az(["account", "show"], {"stdout": "sub-before\n"}, {"stdout": ORG_TENANT + "\n"})
         self.route_az(["account", "set"], {"stdout": ""})
