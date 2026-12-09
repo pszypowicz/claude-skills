@@ -1,14 +1,19 @@
 # Reviewing Ampio Designer logic
 
-Ampio Designer keeps the logic of an installation in four places, and a review
-reads them together.
+Ampio Designer programs an installation in four places, and a review reads
+them together.
 
 1. **Module conditions.** Each CAN module stores its own rules and runs them
    without the M-SERV. A condition has a trigger, an optional middle
    function, and an action. Most triggers listen to another module's
    broadcast, so the logic for one room often lives in a module elsewhere.
-2. **Condition names and groups.** Designer keeps them on the M-SERV, keyed
-   by a hash of the trigger and the action. Many conditions have no name.
+2. **Condition groups and descriptions.** A condition's group is its `id`,
+   which the module stores in the condition's own record. An id of 1024 or
+   more names a nested group, and its low 10 bits (`id & 1023`) name the
+   group around it. Only the descriptions and the group names live on the
+   M-SERV, in Designer's data table. Designer keys each description by the
+   bytes of the trigger, the action and the condition's link entries. Many
+   conditions have no description.
 3. **Integrations.** These are actions the M-SERV runs itself, such as
    calling a URL, running a shell command on the M-SERV, sending a push
    notification, running a scene, or driving Sonos, an IP radio or a Tedee
@@ -34,14 +39,14 @@ the integration secrets verbatim.
 ampio-mqtt logic analyze --out-dir <dir>
 ```
 
-| Exit | Meaning                                                                                    | What to do                                                                        |
-| ---- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| 0    | Done. Findings never change the exit code.                                                 | Read the files.                                                                   |
-| 1    | The broker or the M-SERV refused, dropped or did not answer, or the bundle download failed | Check the host, and that the password is the admin's.                             |
-| 2    | A flag or setting is wrong, or the output directory cannot be written                      | Fix the command line against the command-line reference.                          |
-| 3    | This release cannot read the Designer bundle                                               | Tell the user the library needs a newer release, and stop. Do not decode by hand. |
-| 4    | A cache entry or input file cannot be used                                                 | Run `logic catalogue --refresh`, then `analyze` again.                            |
-| 130  | Interrupted                                                                                | Run it again. The directory keeps its old files.                                  |
+| Exit | Meaning                                                                                                                       | What to do                                                                                                                                                                                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Done. Findings never change the exit code.                                                                                    | Read the files.                                                                                                                                                                                           |
+| 1    | The broker or the M-SERV refused, dropped or did not answer, the bundle download failed, or another error stopped the command | Check the host, and that the password is the admin's.                                                                                                                                                     |
+| 2    | A flag or setting is wrong or missing, or the output directory cannot be written                                              | Add a missing setting, such as the host or the password, to the env file. Fix a wrong flag against the [command-line reference](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/command-line.md). |
+| 3    | This release cannot read the Designer bundle                                                                                  | Tell the user the library needs a newer release, and stop. Do not decode by hand.                                                                                                                         |
+| 4    | A cache entry or input file cannot be used                                                                                    | Run `logic catalogue --refresh --out <dir>/catalogue.json`, then `analyze` again.                                                                                                                         |
+| 130  | Interrupted                                                                                                                   | Run it again. The directory keeps its old files.                                                                                                                                                          |
 
 After a run that exits with 0, follow these rules.
 
@@ -52,15 +57,22 @@ After a run that exits with 0, follow these rules.
   another number, such as `/2`, means this guide and the library have drifted
   apart, so stop and say so.
 - Values that can hold a secret or show when the logic was edited arrive
-  masked as `***`, `*** (N chars)` or `*** (N items)`. Names and
-  descriptions are not masked. Run with `--reveal` only when the user asks
-  to see a masked value, and do not keep that output.
+  masked as `***`, `*** (N chars)` or `*** (N items)`. A condition's
+  `record` reads null unless the graph is revealed, so a null `record` does
+  not mean the condition has no record. Names and descriptions are not
+  masked. Run with `--reveal` only when the user asks to see a masked value,
+  and do not keep that output.
 
 ## Reading the graph
 
-- Refs are strings. A module is its mac (`0xC0DE`). A condition is the
-  holder's mac plus its 0-based ordinal (`0xC0DE#3`). An object is its
-  decimal id.
+- Refs are strings. A module is its factory mac (`modules[].mac`, such as
+  `0xC0DE`). A condition is the holder's mac plus its 0-based ordinal
+  (`0xC0DE#3`). An object is its decimal id.
+- Triggers, link entries and leaf keys name a module by its user mac, which
+  can differ from its factory mac. To map which module drives which, join
+  `conditions[].trigger.source` and `conditions[].link.members[].source` to
+  `modules[].user_mac`, and take a leaf's module from `leaves.*.module`.
+  `known_source` is false when no module has that user mac.
 - `leaves` joins CAN channels to objects, and one leaf can map to several
   objects. Name a subject by its object name when it has one, and by module
   and channel when it does not.
@@ -76,28 +88,33 @@ After a run that exits with 0, follow these rules.
   Designer's view" in the library reference.
 
 Middle functions (`middle.function`) decide when a matching trigger fires the
-action, and `middle` is null when a condition has none. Designer describes
-each function only by a label and the values it asks for, so the table gives
-that label and the field that holds each value. `raw` always holds the stored
-values.
+action, and `middle` is null when a condition has none. The table gives
+Designer's label for each function, when the action runs, and the field that
+holds each value Designer asks for. The "When the action runs" column follows
+the library's
+[middle-function table](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/designer-logic.md#middle-function),
+which takes it from Ampio's knowledge base. The module evaluates the middle
+function, so the library does not check these rules. `raw` always holds the
+stored values.
 
-| Function             | Designer's label              | Values                                                                                                                                                     |
-| -------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `simple`             | Simple                        | None.                                                                                                                                                      |
-| `aboveTime`          | Duration measurement          | Designer asks for a "Minimum time" in seconds, and the graph gives it as `time_s`.                                                                         |
-| `counter`            | Count occurences              | Designer asks for an "Expected pulses count" from 1 to 255 and a "Summary time" up to 25.5 s. The graph gives them as `count` and `time_s`.                |
-| `differentPrevState` | Condition changed             | None.                                                                                                                                                      |
-| `negation`           | Negation                      | None.                                                                                                                                                      |
-| `belowTime`          | Maximum impulse time          | Designer asks for a "Maximum time" up to 25.5 s, and the graph gives it as `time_s`.                                                                       |
-| `event`              | No label                      | None.                                                                                                                                                      |
-| `eventCnt`           | No label                      | Designer does not interpret this function. The graph marks it `middle.unverified: true` and gives only `raw`.                                              |
-| `aboveTimeLong`      | Duration measurement          | Designer shows it as the same function as `aboveTime`, and stores it this way when the minimum time is above 25.5 s. The graph gives the time as `time_s`. |
-| `differentPrev`      | Compare with the previous one | None.                                                                                                                                                      |
-| `unknown_<n>`        | No label                      | Numbers 10 to 15 have no name. The graph gives only `raw`.                                                                                                 |
+| Function             | Designer's label              | When the action runs                                                                                               | Values                                                                                                                                      |
+| -------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `simple`             | Simple                        | When the condition becomes true.                                                                                   | None.                                                                                                                                       |
+| `aboveTime`          | Duration measurement          | Only after the condition stays true for `time_s`.                                                                  | Designer asks for a "Minimum time" in seconds, and the graph gives it as `time_s`.                                                          |
+| `counter`            | Count occurences              | For a multiple press. Designer counts the occurrences of the condition, up to 255.                                 | Designer asks for an "Expected pulses count" from 1 to 255 and a "Summary time" up to 25.5 s. The graph gives them as `count` and `time_s`. |
+| `differentPrevState` | Condition changed             | Ampio's knowledge base gives no rule.                                                                              | None.                                                                                                                                       |
+| `negation`           | Negation                      | When the condition becomes false.                                                                                  | None.                                                                                                                                       |
+| `belowTime`          | Maximum impulse time          | For a short press, when the condition stays true for less than `time_s`.                                           | Designer asks for a "Maximum time" up to 25.5 s, and the graph gives it as `time_s`.                                                        |
+| `event`              | No label                      | Ampio's knowledge base gives no rule.                                                                              | None.                                                                                                                                       |
+| `eventCnt`           | No label                      | Ampio's knowledge base gives no rule. Designer does not offer this function, and it shows the condition as Simple. | The graph marks it `middle.unverified: true` and gives only `raw`.                                                                          |
+| `aboveTimeLong`      | Duration measurement          | As for `aboveTime`.                                                                                                | Designer stores this form when the minimum time is above 25.5 s. The graph gives the time as `time_s`.                                      |
+| `differentPrev`      | Compare with the previous one | Ampio's knowledge base gives no rule.                                                                              | None.                                                                                                                                       |
+| `unknown_<n>`        | No label                      | Ampio's knowledge base gives no rule. Designer shows the condition as Simple.                                      | Numbers 10 to 15 have no name. The graph gives only `raw`.                                                                                  |
 
 `time_s` is set only for `aboveTime`, `counter`, `belowTime` and
-`aboveTimeLong`, and `count` only for `counter`. Read every function from its
-label and values alone, and do not claim more about its timing than they say.
+`aboveTimeLong`, and `count` only for `counter`. Where the table gives no
+rule, describe the function by its label alone, and do not claim more about
+its timing than the table says.
 
 ## Findings the library reports
 
@@ -146,8 +163,8 @@ The library leaves these to you. Work through each one against `graph.json`.
   receiving host and nothing more.
 - **Scenes.** Look for scenes that point at objects that no longer exist,
   and for inactive scenes.
-- **Names.** Look for unnamed conditions in a group that matters, and
-  propose names for them.
+- **Descriptions.** Look for conditions without a description in a group
+  that matters, and propose descriptions for them.
 - **Disabled conditions.** Ask whether each is leftover or deliberate.
 
 ## Writing the review
@@ -160,8 +177,22 @@ The library leaves these to you. Work through each one against `graph.json`.
    brackets), and say why it matters.
 3. **Fixes.** For each finding you propose to fix, give the steps in
    Designer, the risk of applying them, and how to confirm the result. The
-   confirmation is a fresh `logic analyze` compared with this one, plus a
-   live test only when a site skill allows that target.
+   confirmation is a fresh `logic analyze` into a new `--out-dir`, so the
+   old files stay for the comparison. Add a live test only when a site skill
+   allows that target.
+
+Keep these limits in mind when you write the fixes.
+
+- **Groups and descriptions.** Moving a condition to another group changes
+  its `id` in the module's record, so the module gets a rewritten record as
+  it does for any other condition edit. Renaming a group or editing a
+  description changes only Designer's data table on the M-SERV, and no
+  module changes.
+- **Scenes.** Designer has no scene list, so Designer steps cannot fix a
+  scene. For `scene-unknown-object` and inactive scenes, ask the user where
+  they edit scenes, and give the fix in those terms.
+- **Integrations.** Designer does not show every integration in one place.
+  "Designer navigation" below says where each integration finding leads.
 
 The review never writes to a module. The user makes each change in Designer
 and sends it to the modules from there.
@@ -186,10 +217,28 @@ Designer's top bar holds **Devices**, **Locations**, **Logic**,
   name reads **Conditions group** and its id, and conditions outside any
   group sit under **Ungrouped**. The header has **Change name**, and **Add
   to group** and **Remove from group** move the selected conditions.
-- **Integrations.** **Settings** > **Integrations** lists each integration
-  with its **Trigger** (**Event**, **Rising edge** or **Falling edge**), its
-  **Number** and its **Action**. A condition that fires an integration also
-  shows the integration's action in its own action cell.
+- **Integrations.** **Settings** > **Integrations** lists only the
+  integrations that have a trigger and a number below 60000. These are the
+  ones a flag starts and the ones a low event number starts. The table shows
+  each one's **Trigger** (**Event**, **Rising edge** or **Falling edge**),
+  **Number** and **Action**. An integration that a condition fires through
+  `60000 + N` is missing from that table. Edit it in the action cell of the
+  condition that fires it, where Designer shows the integration's action.
+  - For `missing-integration`, open the condition that fires the number. Its
+    action cell offers **Choose action**. Picking an action there creates a
+    new integration and points the condition at its number, so the
+    condition changes too and has to be sent to its module.
+  - For `orphan-integration`, Designer shows the integration only in the
+    action cell of a disabled condition that still fires its number.
+    `integrations[].fired_by` lists disabled conditions too, so it shows
+    whether one exists. Ask whether the integration should run. If it
+    should, enable that condition. If it should not, delete the condition,
+    which detaches the integration and leaves its fields on the M-SERV.
+    With no such condition, Designer does not show the integration
+    anywhere, so give no Designer steps.
+  - For `detached-integration`, Designer does not show the integration
+    anywhere. Give no Designer steps, and tell the user that its fields and
+    their secrets stay on the M-SERV.
 - **Event names.** **Settings** > **Resources** lists the event numbers and
   their descriptions.
 - **Scenes.** Designer has no scene list. In **Application**, the editor of
