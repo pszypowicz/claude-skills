@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "ampio",
+  "description": "Work with an Ampio smart home installation: probe its M-SERV broker safely, explain what an /api verb does on the wire, and review the logic programmed in Ampio Designer (module conditions, integrations, scenes) to find conflicts and dead rules and propose fixes.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Przemyslaw Szypowicz"
+  }
+}
