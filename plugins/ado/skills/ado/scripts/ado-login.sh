@@ -248,6 +248,11 @@ while :; do
     fi
     show_message
   elif take_lock; then
+    # A previous owner can finish its sign-in and free the lock after this
+    # session's last token check, so check again before starting a login.
+    if token_ready; then
+      signed_in
+    fi
     start_login
     continue
   fi
