@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "claude-skills",
-  "version": "2.3.0",
-  "description": "Personal Claude Code plugins: Azure DevOps, Go, Swift (concurrency + modern features), house style, GitHub MCP, transcript timestamps, Home Assistant integration upgrades, and a read-only UniFi console client.",
+  "version": "2.4.0",
+  "description": "Personal Claude Code plugins: Azure DevOps, Go, Swift (concurrency + modern features), house style, GitHub MCP, transcript timestamps, Home Assistant integration upgrades, a read-only UniFi console client, and Ampio smart homes.",
   "owner": {
     "name": "Przemyslaw Szypowicz"
   },
@@ -69,6 +69,13 @@
       "description": "Read-only investigation of a local UniFi console through its Integration API, with an SSH fallback for firewall rules, routes, DHCP leases, logs, and packet capture.",
       "version": "1.0.0",
       "tags": ["unifi", "ubiquiti", "networking", "homelab", "read-only", "ssh"]
+    },
+    {
+      "name": "ampio",
+      "source": "./plugins/ampio",
+      "description": "Probe an Ampio M-SERV broker safely, explain what an /api verb does on the wire, and review the logic programmed in Ampio Designer to find conflicts and dead rules and propose fixes.",
+      "version": "0.1.0",
+      "tags": ["ampio", "smart-home", "home-automation", "mqtt", "can-bus", "designer"]
     }
   ]
 }
