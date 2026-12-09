@@ -4,7 +4,7 @@ Details behind the recipes in SKILL.md.
 
 ## Finding a surface
 
-To find the topic in the first place, read it out of the Designer web bundle
+To find the topic of an unknown surface, read it out of the Designer web bundle
 the M-SERV serves at its own root. That bundle carries the literal topic
 string for every surface the vendor's own app uses, so it enumerates what
 keyword guessing can only sample. It also embeds the `/api` OpenAPI spec.
@@ -22,8 +22,8 @@ context window fails on it ("exceeds complexity limits"), so slice it with
 
 ## Command routes
 
-Command wire shape: `/api/set/<id>/<verb>/<arg>` published to
-`ampio/control/<user>/api`, echoed in roughly 200 ms.
+A command is the path `/api/set/<id>/<verb>/<arg>` published to
+`ampio/control/<user>/api`, and the state echo follows in roughly 200 ms.
 
 The spec declares three command routes, and it routes on **segment count**
 before it looks at the verb:
@@ -36,7 +36,7 @@ before it looks at the verb:
 
 Several verbs that work are absent from the spec (`setColors`, `setWW`,
 `setWWPower`, `setTemperature`, `arm`, `disarm`, `setFakeValue`), so the
-spec is a floor and not a ceiling.
+spec lists fewer verbs than the M-SERV accepts.
 
 ## Time arguments
 
@@ -54,18 +54,20 @@ than as a decoded rule.
 ## Quirks
 
 - The M-SERV publishes at QoS 1, the Designer app at QoS 0. Subscribe at
-  QoS 2 to see the publisher's original QoS (the broker caps, never
-  upgrades).
+  QoS 2 to see the publisher's original QoS, because the broker delivers at the
+  lower of the two QoS levels and never raises it.
 - The broker (mosquitto 2.0.11) replays retained values into a QoS 1
   subscription through a queue of 1000 messages per client and drops the
-  surplus. The admin raw tree alone exceeds that. Use `ampio-mqtt probe --qos 0` for
-  a complete retained sweep, and read the `R` column to tell a replay from
-  a live push. The `ampio/from/+/b/4F` diagnostics frames are retained, and
+  surplus. The admin raw tree alone exceeds that. Use
+  `ampio-mqtt probe --qos 0` for a complete retained sweep, and read the `R`
+  column to tell a replay from a live push. The `ampio/from/+/b/4F`
+  diagnostics frames are retained, and
   `ampio/fromDB/<user>/ob/+/state` is not on either tier.
 - `data/params_devices` is served unfiltered to non-admin accounts (the
   full id catalogue).
 - `rgbw` objects ignore `turnOn`, `turnOff`, and `switch`. `setColors` is
-  the only switching verb. Restore with `setColors 0/0/0/0`.
+  the only switching verb. Restore the value read before the test, and note
+  that `setColors 0/0/0/0` turns the light off.
 - The authoritative `/api` verb list is the OpenAPI spec embedded in the
   web bundle at `http://<host>/assets/index-*.js`.
 - A Designer save publishes `config/save/objects`, `matterReload`, then
@@ -88,18 +90,19 @@ than as a decoded rule.
   Re-measure a one-off deviation before it reaches a document. Where the
   value decides a claim, read the settled snapshot rather than the command
   echo, and repeat the run from a verified start.
-- Two dead ends. Every HTTP path returns the single-page-app fallback with
-  a 200, so no server file is readable over HTTP. `logs/v1/ampio-server/info`
-  carries a constant `mod` of `ampio-server` and logs process launches, not
-  command dispatch, so it does not trace a command to its frame. Port 8060
-  serves the same REST API as the `/api` MQTT surface.
+- Every HTTP path returns the single-page-app fallback with a 200, so no
+  server file is readable over HTTP.
+- `logs/v1/ampio-server/info` carries a constant `mod` of `ampio-server` and
+  logs process launches rather than command dispatch, so it does not trace a
+  command to its frame.
+- Port 8060 serves the same REST API as the `/api` MQTT surface.
 - Protocol reference in the ampio-mqtt repo:
   [protocol.md](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/protocol.md),
   [account-tiers.md](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/account-tiers.md),
   and
   [untapped-surfaces.md](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/untapped-surfaces.md).
 
-## Vendor sources that need no credentials
+## Vendor sources
 
 Ampio publishes its own Node-RED integration, which is the best public
 reference for the CAN write tree. It needs no credentials and touches no

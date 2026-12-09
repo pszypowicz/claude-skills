@@ -54,9 +54,10 @@ Every command, flag and exit code is in the library's
   `ampio/fromDB/<user>/...` and `ampio/control/<user>/...`.
 - Start with a standard account. It sees only its own namespace and the
   objects granted to it. Switch to the admin account only when the standard
-  one is silent. The `device_api` tree, the config tables and the whole
-  `logic` command need admin. `logic` always logs in as `admin` and never
-  reads `AMPIO_USERNAME`, so hand it the admin password.
+  one is silent. The `device_api` tree, the config tables, `logic snapshot` and
+  `logic analyze` need admin. Those two `logic` commands always log in as
+  `admin` and never read `AMPIO_USERNAME`, so hand them the admin password.
+  `logic decode` and `logic check` read only files.
 - Never print, log, or write the password anywhere.
 
 ## Reading
@@ -68,13 +69,13 @@ every object in the grant:
 
 ```sh
 ampio-mqtt probe --topic 'ampio/fromDB/<user>/data/states' \
-    --request 'ampio/control/<user>/states' --duration 4
+    --request 'ampio/control/<user>/states' --duration 4 --max-payload 0
 ```
 
 The reply is `{"List": [{"id", "stan_json"}, ...]}`, and each `stan_json` is
 `{state, desc, on}`. Covers carry `block` in place of `desc`. Regulator
 (`reg`) objects carry `{state, cooling, mode, measureTemp, setTemperature,
-on}`. An object missing from the list is outside the account's grant.
+on}`. An object missing from the whole reply is outside the account's grant.
 
 `probe` prints each payload on one line, so it escapes backslashes and line
 breaks (`\\`, `\n`, `\r`, `\t`, `\xNN`). The `stan_json` strings therefore
@@ -86,8 +87,8 @@ Admin reads:
 
 | Read | Probe flags |
 | --- | --- |
-| A config table (`devices`, `scenes`, `flag_conditions`, `data`, `groups`, and others) | `--topic 'ampio/fromDB/admin/config/#' --request ampio/control/admin/config --request-payload <table>` |
-| Every module's stored record in one reply | `--topic device_api/from/list --request device_api/to/list --request-payload 0 --duration 25 --max 1` |
+| A config table (`devices`, `scenes`, `flag_conditions`, `data`, `groups`, and others) | `--topic 'ampio/fromDB/admin/config/#' --request ampio/control/admin/config --request-payload <table> --max-payload 0` |
+| Every module's stored record in one reply | `--topic device_api/from/list --request device_api/to/list --request-payload 0 --duration 25 --max 1 --max-payload 0` |
 | Every raw CAN channel, retained | `--topic 'ampio/from/#' --qos 0 --duration 10` |
 
 Use `--qos 0` for a retained sweep. The broker replays at most 1000
@@ -117,17 +118,18 @@ Rules for every command:
 2. Read the current value first and restore it afterwards.
 3. Never guess an object id. Resolve names from the catalogue
    (`data/devices`) or the states snapshot.
-4. Run one probe at a time, and read the object's state just before the
-   command. The probe is not the only writer, because the M-SERV's Matter
-   bridge, the phone app and other clients write too.
+4. Send one command at a time, so each state echo maps to its command, and
+   read the object's state just before each one. The probe is not the only
+   writer, because the M-SERV's Matter bridge, the phone app and other
+   clients write too.
 
 Stop and re-check when you catch yourself thinking one of these:
 
 - "The user named the device, so I can command it." A name is not
   permission.
 - "I will restore it afterwards." Restoring does not make a target allowed.
-- "Arm the alarm briefly to test." Never, without fresh approval and the
-  user's PIN in this session.
+- "Arm the alarm briefly to test." Never arm it without fresh approval and
+  the user's PIN in this session.
 
 ## Designer logic
 
