@@ -23,7 +23,12 @@ them together.
    (`trigger.kind` `flag_rising` or `flag_falling`). One with no trigger at
    all is `detached`. Designer hides it, but its fields stay on the M-SERV.
 4. **Scenes.** A scene is a list of object actions with delays and optional
-   schedules, and the M-SERV runs it.
+   schedules, and the M-SERV runs it. Scenes are made and edited in the
+   Ampio UNI mobile app, and Designer has no scene editor.
+
+The app also has its own automations (**Account** > **Automation**). They
+live in a separate table that this analysis does not read, so say in the
+review that they were not covered.
 
 The library's
 [Designer logic reference](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/designer-logic.md)
@@ -45,9 +50,13 @@ graph. If a condition hears that event, tell the user that every analysis run
 fires it.
 
 To decode a snapshot again without the broker, for example after a library
-update, run `logic decode --snapshot <dir>/snapshot.json --out <new-dir>/graph.json`
-and then `logic check --graph <new-dir>/graph.json --out <new-dir>/findings.json`.
-Both commands read only files, and the tool reads the snapshot for you.
+update, run these two commands. They read only files, and the tool reads the
+snapshot for you.
+
+```sh
+ampio-mqtt logic decode --snapshot <dir>/snapshot.json --out <new-dir>/graph.json
+ampio-mqtt logic check --graph <new-dir>/graph.json --out <new-dir>/findings.json
+```
 
 | Exit | Meaning                                                                                                                       | What to do                                                                                                                                                                                                |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -198,9 +207,10 @@ Keep these limits in mind when you write the fixes.
   it does for any other condition edit. Renaming a group or editing a
   description changes only Designer's data table on the M-SERV, and no
   module changes.
-- **Scenes.** Designer has no scene list, so Designer steps cannot fix a
-  scene. For `scene-unknown-object` and inactive scenes, ask the user where
-  they edit scenes, and give the fix in those terms.
+- **Scenes.** Give scene fixes as steps in the Ampio UNI app, because
+  Designer cannot edit a scene. "Designer navigation" below has the app
+  path. The app can block a user from editing a scene that another user
+  owns.
 - **Integrations.** Designer does not show every integration in one place.
   "Designer navigation" below says where each integration finding leads.
 
@@ -255,8 +265,15 @@ Designer's top bar holds **Devices**, **Locations**, **Logic**,
   an object shows the scenes that use it under **Used in scenes**. A scene
   integration finds its scene by **Scene name**, **Scene name contains** or
   **Scene ID**.
+- **Editing a scene.** In the Ampio UNI app, **Account** > **Scenes** lists
+  the scenes. A scene's menu has **Edit scene**, **Edit name and place**,
+  **Copy scene**, **Remove from scenes** and **Enable** or **Disable**.
+  Inside a scene, **Devices** holds the object actions, each with its own
+  delay, and **Schedule** holds the times it runs. For
+  `scene-unknown-object`, remove the missing object under **Devices**, or
+  add the object that replaced it.
 
-Confirmed against a live Designer.
+These paths come from the interface text of Designer and of the app.
 
 ## Privacy
 
