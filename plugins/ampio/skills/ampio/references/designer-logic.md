@@ -39,6 +39,16 @@ the integration secrets verbatim.
 ampio-mqtt logic analyze --out-dir <dir>
 ```
 
+The run connects like any other client, and the M-SERV answers its discovery
+request by raising bus event 254. After the run, check `events["254"]` in the
+graph. If a condition hears that event, tell the user that every analysis run
+fires it.
+
+To decode a snapshot again without the broker, for example after a library
+update, run `logic decode --snapshot <dir>/snapshot.json --out <new-dir>/graph.json`
+and then `logic check --graph <new-dir>/graph.json --out <new-dir>/findings.json`.
+Both commands read only files, and the tool reads the snapshot for you.
+
 | Exit | Meaning                                                                                                                       | What to do                                                                                                                                                                                                |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0    | Done. Findings never change the exit code.                                                                                    | Read the files.                                                                                                                                                                                           |
