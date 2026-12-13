@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "fork-rebase",
+  "description": "Move a fork's personal patch stack onto a new upstream release. Every patch is audited first by two independent reviewers for whether upstream made it redundant, whether it is still correct, what it costs on hot paths, and whether it is still wanted. History is rewritten only after the user approves the verdicts.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Przemyslaw Szypowicz"
+  }
+}
