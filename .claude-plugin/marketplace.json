@@ -73,8 +73,8 @@
     {
       "name": "ampio",
       "source": "./plugins/ampio",
-      "description": "Probe an Ampio M-SERV broker safely, explain what an /api verb does on the wire, and review the logic programmed in Ampio Designer to find conflicts and dead rules and propose fixes.",
-      "version": "0.1.0",
+      "description": "Probe an Ampio M-SERV broker safely, explain what an /api verb does on the wire, and review the logic programmed in Ampio Designer to find conflicts and dead rules and propose fixes. Turn a request in plain words into a rule, and write it after a yes to the preview.",
+      "version": "0.2.0",
       "tags": ["ampio", "smart-home", "home-automation", "mqtt", "can-bus", "designer"]
     },
     {
