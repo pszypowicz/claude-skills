@@ -237,7 +237,10 @@ Keep these limits in mind when you write the fixes.
 
 The review never writes to a module. The user makes each change in Designer,
 or in the Ampio UNI app for a scene. Only a condition change goes to the
-modules, and the user sends it from Designer.
+modules, and the user sends it from Designer. If the user asks you to write a
+condition change for them, the review is over. Follow
+[writing-rules.md](writing-rules.md), which needs a yes to the preview of each
+plan.
 
 ## Where to make each fix
 

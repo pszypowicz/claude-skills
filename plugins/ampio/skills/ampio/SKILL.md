@@ -1,6 +1,6 @@
 ---
 name: ampio
-description: Use when working with an Ampio smart home installation (M-SERV server, CAN modules, Ampio Designer) - probing its MQTT broker, reading object states, sending /api commands, explaining what a verb does on the wire, or reviewing the logic programmed in Ampio Designer (module conditions, linked conditions, integrations such as URL, shell and push actions fired by CAN events, and scenes) to explain the architecture, find conflicts or dead rules, and propose fixes. Read it before any MQTT publish, because commands move real devices.
+description: Use when working with an Ampio smart home installation (M-SERV server, CAN modules, Ampio Designer) - probing its MQTT broker, reading object states, sending /api commands, explaining what a verb does on the wire, or reviewing the logic programmed in Ampio Designer (module conditions, linked conditions, integrations such as URL, shell and push actions fired by CAN events, and scenes) to explain the architecture, find conflicts or dead rules, and propose fixes. Also use when someone wants a button, light, blind or sensor of such a home to behave differently, for example "make button 3 toggle the light", "hold it to switch everything off" or "light on motion when it is dark", or wants to undo such a change. Read it before any MQTT publish or rule change, because both move real devices.
 ---
 
 # Ampio installations
@@ -11,6 +11,8 @@ app at its own root, and keeps the object catalog, the scenes and the
 integrations. A read sends no command. A command moves a physical device in a
 lived-in home. `logic analyze` and `logic snapshot` send no command either,
 but they make the M-SERV raise bus event 254, and a condition can hear it.
+`logic apply` and `logic restore` change the rules of the home when they get
+`--confirm`.
 
 ## Site skill first
 
@@ -26,7 +28,7 @@ Every recipe runs the `ampio-mqtt` command line through `uvx`, so nothing
 needs installing:
 
 ```sh
-uvx --env-file <env-file> --from 'ampio-mqtt>=0.81.0' ampio-mqtt <command> ...
+uvx --env-file <env-file> --from 'ampio-mqtt>=0.82.0' ampio-mqtt <command> ...
 ```
 
 In the examples below, `ampio-mqtt` stands for that whole line.
@@ -34,8 +36,11 @@ In the examples below, `ampio-mqtt` stands for that whole line.
 - `probe` subscribes to a topic filter, publishes optional requests after
   subscribing, and prints every message with an `R` mark on retained
   replays.
-- `logic` decodes the Designer logic. See
+- `logic analyze` decodes and checks the Designer logic. See
   [references/designer-logic.md](references/designer-logic.md).
+- `logic leaves` lists what a rule can name, `logic plan` turns a change into
+  a plan with a preview, `logic apply` writes the plan, and `logic restore`
+  undoes it. See [references/writing-rules.md](references/writing-rules.md).
 
 Every command, flag and exit code is in the library's
 [command-line reference](https://github.com/pszypowicz/ampio-mqtt/blob/main/docs/command-line.md).
@@ -55,10 +60,11 @@ Every command, flag and exit code is in the library's
   `ampio/fromDB/<user>/...` and `ampio/control/<user>/...`.
 - Start with a standard account. It sees only its own namespace and the
   objects granted to it. Switch to the admin account only when the standard
-  one is silent. The `device_api` tree, the config tables, `logic snapshot` and
-  `logic analyze` need admin. Those two `logic` commands always log in as
-  `admin` and never read `AMPIO_USERNAME`, so hand them the admin password.
-  `logic decode` and `logic check` read only files.
+  one is silent. The `device_api` tree, the config tables, `logic snapshot`,
+  `logic analyze`, `logic apply` and `logic restore` need admin. Those four
+  `logic` commands always log in as `admin` and never read `AMPIO_USERNAME`,
+  so hand them the admin password. `logic decode`, `logic check`,
+  `logic leaves` and `logic plan` read only files.
 - Never print, log, or write the password anywhere.
 
 ## Reading
@@ -139,6 +145,12 @@ To explain or review what the installation does on its own, follow
 module conditions, integrations and scenes. The review sends no command and
 writes to no module. Every fix comes out as steps the user takes in Designer,
 or in the Ampio UNI app for a scene.
+
+To add, change, delete or undo a module condition for the user, follow
+[references/writing-rules.md](references/writing-rules.md) from its first
+section on. Never give `--confirm` to `logic apply` or `logic restore` before
+the user saw the preview with that id and said yes to it. The request for the
+rule is not that yes, and neither is "just do it".
 
 ## Privacy
 
