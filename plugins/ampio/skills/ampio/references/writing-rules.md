@@ -147,7 +147,8 @@ its states, or, with `aboveTime`, when the time is over. So if it gets dark
 during motion, tell the user that the light waits for the next message of the
 sensor that still reports motion, which can come much later. If that matters,
 add a second rule with the two swapped: the `dark` flag as the trigger, and the
-motion leaf as the link.
+motion leaf as the link. Any other flag of that module can run it again, so give
+it `ON`, `OFF` or a timed `SET`, and never `TOGGLE`.
 
 | Effect                                                                                               | `type`, `function`, `sub_function`                    | `params`, all required                                           |
 | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
